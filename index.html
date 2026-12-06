@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PWA Forge — GitHub Deployer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f242c;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --accent-hover: #388bfd;
+      --green: #3fb950;
+      --green-bg: rgba(63, 185, 80, 0.12);
+      --amber: #d29922;
+      --amber-bg: rgba(210, 153, 34, 0.12);
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.12);
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+    }
+    .brand h1 {
+      font-size: 1.15rem;
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .brand span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.ok { color: var(--green); border-color: rgba(63,185,80,0.4); background: var(--green-bg); }
+    .pill.dry { color: var(--amber); border-color: rgba(210,153,34,0.4); background: var(--amber-bg); }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover:not(:disabled) { border-color: #586069; background: #262c36; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    button.danger {
+      color: var(--red);
+      border-color: rgba(248, 81, 73, 0.35);
+      background: var(--red-bg);
+    }
+    button.danger:hover:not(:disabled) { background: rgba(248, 81, 73, 0.22); }
+    button.sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px 16px;
+      text-align: center;
+      background: rgba(255,255,255,0.01);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.drag {
+      border-color: var(--accent);
+      background: rgba(47, 129, 247, 0.06);
+    }
+    .dropzone strong { display: block; font-size: 0.92rem; margin-bottom: 4px; }
+    .dropzone small { color: var(--muted); font-size: 0.8rem; }
+
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-family: var(--mono);
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.pass { color: var(--green); border-color: rgba(63,185,80,0.4); background: var(--green-bg); }
+    .badge.warn { color: var(--amber); border-color: rgba(210,153,34,0.4); background: var(--amber-bg); }
+
+    .field { margin-top: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="password"], textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.85rem;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 62px;
+      font-family: var(--sans);
+      font-size: 0.82rem;
+    }
+    input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    .log {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      max-height: 155px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .log .ok { color: var(--green); }
+    .log .err { color: var(--red); }
+    .log .info { color: #79c0ff; }
+
+    .repo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 430px;
+      overflow-y: auto;
+    }
+    .repo-item {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .repo-item.selected {
+      border-color: var(--accent);
+      background: rgba(47, 129, 247, 0.06);
+    }
+    .repo-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .repo-name {
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .repo-ver {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--surface-2);
+    }
+    .repo-url {
+      font-size: 0.75rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .repo-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+      padding: 28px 12px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+
+    dialog.modal-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      margin: 0;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      width: min(440px, 92vw);
+      z-index: 1000;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    dialog.modal-box::backdrop {
+      background: rgba(0, 0, 0, 0.65);
+    }
+    .modal-backdrop-fallback {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 999;
+      display: none;
+    }
+    .modal-backdrop-fallback.open {
+      display: block;
+    }
+    dialog h3 { margin: 0 0 8px; font-size: 1rem; }
+    dialog p { margin: 0 0 12px; font-size: 0.83rem; color: var(--muted); }
+    .checkline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="modalFallbackBackdrop" class="modal-backdrop-fallback"></div>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <img src="./icon-192.png" alt="PWA Forge" />
+        <div>
+          <h1>PWA Forge</h1>
+          <span>.zip → GitHub Pages PWA Deployer</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="connPill" class="pill dry"><span class="dot"></span><span id="connLabel">Dry-Run Mode</span></span>
+        <button id="installAppBtn" class="sm" style="display:none;">Install App</button>
+        <button id="openConnBtn" type="button" class="sm">GitHub Credentials</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>
+          <span>1. Unpack & Deploy PWA</span>
+          <span id="fileCountTag" style="font-size:0.76rem;color:var(--muted);font-family:var(--mono);">0 files</span>
+        </h2>
+
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <strong>Drop PWA .zip archive here</strong>
+          <small>or click to choose a .zip (auto-strips top wrapper folder)</small>
+          <input id="zipInput" type="file" accept=".zip,application/zip" hidden />
+        </div>
+
+        <div class="checks" id="pwaChecks">
+          <span class="badge" id="chkIndex">index.html</span>
+          <span class="badge" id="chkManifest">manifest.json</span>
+          <span class="badge" id="chkSw">service-worker</span>
+        </div>
+
+        <div class="field">
+          <label for="repoNameInput">Repository / PWA Slug <span id="targetHint" style="color:var(--accent);font-family:var(--mono);"></span></label>
+          <input id="repoNameInput" type="text" placeholder="my-pwa-tool" spellcheck="false" />
+        </div>
+
+        <div class="field">
+          <label for="updateNotesInput">Update summary / commit message (optional)</label>
+          <textarea id="updateNotesInput" placeholder="e.g. Fixed offline cache, added new controls..."></textarea>
+        </div>
+
+        <div class="row-actions">
+          <button id="deployBtn" type="button" class="primary" disabled>Deploy to GitHub Pages</button>
+          <button id="clearZipBtn" type="button" class="sm" disabled>Clear</button>
+        </div>
+
+        <div id="logBox" class="log">Ready. Load a PWA-ready .zip or open GitHub Credentials.</div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>2. Hosted PWAs</span>
+          <button id="refreshReposBtn" type="button" class="sm">Refresh</button>
+        </h2>
+        <div id="repoList" class="repo-list">
+          <div class="empty">No repositories loaded yet.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <dialog id="connModal" class="modal-box">
+    <h3>GitHub Connection</h3>
+    <p>Needs a Personal Access Token with <code>repo</code> scope (or fine-grained Contents, Pages &amp; Administration R/W).</p>
+    <div id="connStatus" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:7px;font-size:0.8rem;font-family:var(--mono);"></div>
+
+    <div class="field">
+      <label for="ghUserInput">GitHub Username / Handle (optional — auto-detected from token)</label>
+      <input id="ghUserInput" type="text" placeholder="your-github-handle" autocomplete="username" spellcheck="false" />
+    </div>
+
+    <div class="field">
+      <label for="ghTokenInput">Personal Access Token (PAT)</label>
+      <input id="ghTokenInput" type="password" placeholder="ghp_... or github_pat_..." autocomplete="current-password" />
+    </div>
+
+    <label class="checkline">
+      <input id="rememberCredsChk" type="checkbox" checked />
+      <span>Save token locally on this device (obfuscated in <code>localStorage</code>, no password prompt)</span>
+    </label>
+
+    <div class="modal-foot">
+      <button id="forgetCredsBtn" type="button" class="danger sm">Forget Saved</button>
+      <div style="display:flex;gap:8px;">
+        <button id="cancelConnBtn" type="button">Close</button>
+        <button id="saveConnBtn" type="button" class="primary">Connect &amp; Save</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="renameModal" class="modal-box">
+    <h3>Rename Repository</h3>
+    <p>Renaming <strong id="renameOldName" style="color:var(--text);font-family:var(--mono);"></strong> updates its GitHub Pages URL.</p>
+    <div id="renameStatus" style="display:none;margin-bottom:10px;padding:8px 10px;border-radius:7px;font-size:0.8rem;font-family:var(--mono);"></div>
+    <div class="field">
+      <label for="renameNewInput">New repository name</label>
+      <input id="renameNewInput" type="text" placeholder="new-pwa-name" spellcheck="false" />
+    </div>
+    <div class="modal-foot" style="justify-content:flex-end;">
+      <button id="cancelRenameBtn" type="button">Cancel</button>
+      <button id="confirmRenameBtn" type="button" class="primary">Rename Repo</button>
+    </div>
+  </dialog>
+
+  <dialog id="delModal" class="modal-box">
+    <h3>Delete Repository</h3>
+    <p>Type <strong id="delTargetName" style="color:var(--text);font-family:var(--mono);"></strong> to permanently delete this GitHub repository and its hosted PWA.</p>
+    <div class="field">
+      <input id="delConfirmInput" type="text" placeholder="repository-name" spellcheck="false" />
+    </div>
+    <div class="modal-foot" style="justify-content:flex-end;">
+      <button id="cancelDelBtn" type="button">Cancel</button>
+      <button id="confirmDelBtn" type="button" class="danger" disabled>Delete Forever</button>
+    </div>
+  </dialog>
+
+  <dialog id="descModal" class="modal-box">
+    <h3>GitHub App Description</h3>
+    <p>Description shown on <strong id="descTargetName" style="color:var(--text);font-family:var(--mono);"></strong>.</p>
+    <div class="field">
+      <textarea id="descInput" placeholder="Short description of this PWA..."></textarea>
+    </div>
+    <div class="modal-foot" style="justify-content:flex-end;">
+      <button id="cancelDescBtn" type="button">Cancel</button>
+      <button id="saveDescBtn" type="button" class="primary">Save Description</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'pwa_forge_github_creds_v2';
+    const LEGACY_STORAGE_KEY = 'pwa_forge_github_creds_v1';
+
+    const state = {
+      token: '',
+      owner: '',
+      connected: false,
+      files: [],
+      zipFilename: '',
+      repos: [],
+      selectedRepo: '',
+      renameTarget: '',
+      deleteTarget: '',
+      descTarget: '',
+      deferredPrompt: null
+    };
+
+    function parseVersionFromText(text) {
+      if (!text) return '';
+      const vMatch = text.match(/\bv(\d+\.\d+(?:\.\d+)?(?:[-+][a-zA-Z0-9._-]+)?)\b/);
+      if (vMatch) return 'v' + vMatch[1];
+      const jsonMatch = text.match(/"version"\s*:\s*"([^"]+)"/);
+      if (jsonMatch) return jsonMatch[1].startsWith('v') ? jsonMatch[1] : 'v' + jsonMatch[1];
+      return '';
+    }
+
+    function detectZipVersion(unpacked) {
+      const byName = (name) => unpacked.find((f) => f.path.toLowerCase() === name);
+      const targets = [byName('index.html'), byName('manifest.json'), byName('manifest.webmanifest'), byName('sw.js')].filter(Boolean);
+      const dec = new TextDecoder('utf-8', { fatal: false });
+      for (const f of targets) {
+        const ver = parseVersionFromText(dec.decode(f.bytes.slice(0, 8192)));
+        if (ver) return ver;
+      }
+      return '';
+    }
+
+    const SCRAMBLE_KEY = 'pwa-forge-local-key-v3';
+
+    function maskToken(token) {
+      const enc = new TextEncoder().encode(token);
+      const keyBytes = new TextEncoder().encode(SCRAMBLE_KEY);
+      const out = new Uint8Array(enc.length);
+      for (let i = 0; i < enc.length; i++) {
+        out[i] = enc[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 13) & 0xff);
+      }
+      return uint8ToBase64(out);
+    }
+
+    function unmaskToken(masked) {
+      const raw = Uint8Array.from(atob(masked), (c) => c.charCodeAt(0));
+      const keyBytes = new TextEncoder().encode(SCRAMBLE_KEY);
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) {
+        out[i] = raw[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 13) & 0xff);
+      }
+      return new TextDecoder().decode(out);
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    function openDialogEl(dlg) {
+      if (!dlg) return;
+      if (typeof dlg.showModal === 'function') {
+        try {
+          if (!dlg.open) dlg.showModal();
+          return;
+        } catch (_) {
+          // Fallback if browser/webview has quirks with showModal()
+        }
+      }
+      dlg.setAttribute('open', '');
+      dlg.style.display = 'block';
+      $('modalFallbackBackdrop').classList.add('open');
+    }
+
+    function closeDialogEl(dlg) {
+      if (!dlg) return;
+      if (typeof dlg.close === 'function' && dlg.open) {
+        try {
+          dlg.close();
+        } catch (_) {
+          // Ignore and clear fallback attributes
+        }
+      }
+      dlg.removeAttribute('open');
+      dlg.style.display = 'none';
+      const anyOpen = [...document.querySelectorAll('dialog.modal-box')].some(
+        (d) => d.open || d.hasAttribute('open')
+      );
+      if (!anyOpen) {
+        $('modalFallbackBackdrop').classList.remove('open');
+      }
+    }
+
+    function log(msg, cls = '') {
+      const box = $('logBox');
+      const line = document.createElement('div');
+      if (cls) line.className = cls;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setConnStatus(msg, type = 'err') {
+      const el = $('connStatus');
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.background = type === 'ok' ? 'var(--green-bg)' : 'var(--red-bg)';
+      el.style.color = type === 'ok' ? 'var(--green)' : 'var(--red)';
+      el.style.border = `1px solid ${type === 'ok' ? 'rgba(63,185,80,0.4)' : 'rgba(248,81,73,0.4)'}`;
+      el.textContent = msg;
+    }
+
+    function setRenameStatus(msg) {
+      const el = $('renameStatus');
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.background = 'var(--red-bg)';
+      el.style.color = 'var(--red)';
+      el.style.border = '1px solid rgba(248,81,73,0.4)';
+      el.textContent = msg;
+    }
+
+    function slugify(str) {
+      return str
+        .toLowerCase()
+        .replace(/\.zip$/i, '')
+        .replace(/[^a-z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'my-pwa-app';
+    }
+
+    function uint8ToBase64(u8) {
+      let bin = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < u8.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+      }
+      return btoa(bin);
+    }
+
+    function loadSavedCreds() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+        const leg = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (leg) return JSON.parse(leg);
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    function persistCreds(owner, token) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ owner, obf: maskToken(token) }));
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+
+    function clearSavedCreds() {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+
+    function updateConnUI() {
+      const pill = $('connPill');
+      const label = $('connLabel');
+      if (state.connected && state.owner) {
+        pill.className = 'pill ok';
+        label.textContent = `@${state.owner}`;
+      } else {
+        pill.className = 'pill dry';
+        label.textContent = 'Dry-Run Mode';
+      }
+    }
+
+    async function ghFetch(path, opts = {}) {
+      const res = await fetch(`https://api.github.com${path}`, {
+        ...opts,
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': `Bearer ${state.token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(opts.headers || {})
+        }
+      });
+      if (res.status === 204) return null;
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const errMsg = (data && data.message) ? data.message : `HTTP ${res.status}`;
+        const err = new Error(errMsg);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function connectGitHub(token, manualOwner, shouldSave) {
+      if (!token) {
+        state.token = '';
+        state.owner = manualOwner || '';
+        state.connected = false;
+        updateConnUI();
+        return;
+      }
+      state.token = token.trim();
+      try {
+        const user = await ghFetch('/user');
+        state.owner = (manualOwner && manualOwner.trim()) || user.login;
+        state.connected = true;
+        updateConnUI();
+        if (shouldSave) {
+          persistCreds(state.owner, state.token);
+        } else {
+          clearSavedCreds();
+        }
+        log(`Connected to GitHub as @${state.owner}.`, 'ok');
+        await loadRepos();
+      } catch (e) {
+        state.connected = false;
+        updateConnUI();
+        log(`GitHub auth failed: ${e.message}`, 'err');
+        throw e;
+      }
+    }
+
+    function syncDeployButtonLabel() {
+      const slug = slugify($('repoNameInput').value.trim());
+      state.selectedRepo = slug;
+      const exists = state.repos.some((r) => r.name === slug);
+      $('deployBtn').textContent = exists ? `Update "${slug}"` : 'Deploy to GitHub Pages';
+      $('targetHint').textContent = exists ? '(selected repo — will update)' : '';
+      renderRepos();
+    }
+
+    function selectRepoForUpdate(name) {
+      $('repoNameInput').value = name;
+      syncDeployButtonLabel();
+      log(`Selected "${name}" to update. Choose or drop a .zip archive.`, 'info');
+      $('zipInput').click();
+    }
+
+    async function handleZipFile(file) {
+      if (!file) return;
+      $('logBox').innerHTML = '';
+      log(`Reading ${file.name} (${(file.size / 1024).toFixed(1)} KB)...`, 'info');
+
+      const zip = await JSZip.loadAsync(file);
+      const rawEntries = [];
+      zip.forEach((relPath, entry) => {
+        if (!entry.dir && !relPath.startsWith('__MACOSX/') && !relPath.endsWith('.DS_Store')) {
+          rawEntries.push({ relPath, entry });
+        }
+      });
+
+      if (!rawEntries.length) {
+        log('Archive is empty.', 'err');
+        return;
+      }
+
+      const firstSegments = new Set(
+        rawEntries.map((e) => e.relPath.includes('/') ? e.relPath.split('/')[0] : '')
+      );
+      let stripPrefix = '';
+      if (firstSegments.size === 1) {
+        const only = [...firstSegments][0];
+        if (only) stripPrefix = only + '/';
+      }
+
+      const unpacked = [];
+      for (const item of rawEntries) {
+        const cleanPath = stripPrefix && item.relPath.startsWith(stripPrefix)
+          ? item.relPath.slice(stripPrefix.length)
+          : item.relPath;
+        if (!cleanPath) continue;
+        const bytes = await item.entry.async('uint8array');
+        unpacked.push({ path: cleanPath, bytes });
+      }
+
+      state.files = unpacked;
+      state.zipFilename = file.name;
+      $('fileCountTag').textContent = `${unpacked.length} file${unpacked.length === 1 ? '' : 's'}`;
+      if (!$('repoNameInput').value.trim()) {
+        $('repoNameInput').value = slugify(file.name);
+      }
+      syncDeployButtonLabel();
+
+      const pathsLower = unpacked.map((f) => f.path.toLowerCase());
+      const hasIndex = pathsLower.includes('index.html');
+      const hasManifest = pathsLower.some((p) => p === 'manifest.json' || p === 'manifest.webmanifest');
+      const hasSw = pathsLower.some((p) => /(^|\/)sw\.js$|service-worker\.js$/.test(p));
+
+      setBadge('chkIndex', hasIndex, 'index.html');
+      setBadge('chkManifest', hasManifest, 'manifest.json');
+      setBadge('chkSw', hasSw, 'service-worker');
+
+      $('deployBtn').disabled = !hasIndex;
+      $('clearZipBtn').disabled = false;
+
+      const zipVer = detectZipVersion(unpacked);
+      if (!hasIndex) {
+        log('Missing root index.html — cannot deploy as GitHub Pages PWA.', 'err');
+      } else {
+        log(`Unpacked ${unpacked.length} files${zipVer ? ` (${zipVer})` : ''}${stripPrefix ? ` (stripped "${stripPrefix}")` : ''}. Ready.`, 'ok');
+      }
+    }
+
+    function setBadge(id, ok, label) {
+      const el = $(id);
+      el.className = `badge ${ok ? 'pass' : 'warn'}`;
+      el.textContent = `${ok ? '✓' : '!'} ${label}`;
+    }
+
+    function clearZip() {
+      state.files = [];
+      state.zipFilename = '';
+      $('zipInput').value = '';
+      $('fileCountTag').textContent = '0 files';
+      $('deployBtn').disabled = true;
+      $('clearZipBtn').disabled = true;
+      ['chkIndex', 'chkManifest', 'chkSw'].forEach((id, idx) => {
+        const labels = ['index.html', 'manifest.json', 'service-worker'];
+        const el = $(id);
+        el.className = 'badge';
+        el.textContent = labels[idx];
+      });
+      syncDeployButtonLabel();
+      log('Cleared staged archive.');
+    }
+
+    async function deployPwa() {
+      const repo = slugify($('repoNameInput').value.trim());
+      $('repoNameInput').value = repo;
+      state.selectedRepo = repo;
+      if (!state.files.length) return;
+
+      $('deployBtn').disabled = true;
+
+      if (!state.connected) {
+        log(`[Dry-Run] Would deploy/update "${repo}" with ${state.files.length} files in 1 commit and enable GitHub Pages.`, 'info');
+        const fakeUrl = `https://${state.owner || 'username'}.github.io/${repo}/`;
+        if (!state.repos.some((r) => r.name === repo)) {
+          state.repos.unshift({ name: repo, pagesUrl: fakeUrl, dry: true });
+        }
+        renderRepos();
+        $('deployBtn').disabled = false;
+        return;
+      }
+
+      const owner = state.owner;
+      try {
+        let repoInfo = null;
+        let isNew = false;
+        try {
+          repoInfo = await ghFetch(`/repos/${owner}/${repo}`);
+          log(`Updating existing repo ${owner}/${repo}...`, 'info');
+        } catch (e) {
+          if (e.status === 404) {
+            log(`Creating public repository ${owner}/${repo}...`, 'info');
+            repoInfo = await ghFetch('/user/repos', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: repo,
+                description: 'Hosted PWA deployed via PWA Forge',
+                private: false,
+                auto_init: true
+              })
+            });
+            isNew = true;
+          } else {
+            throw e;
+          }
+        }
+
+        const branch = repoInfo.default_branch || 'main';
+
+        let refData = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          try {
+            refData = await ghFetch(`/repos/${owner}/${repo}/git/ref/heads/${branch}`);
+            break;
+          } catch (e) {
+            if (isNew && attempt < 4) {
+              await new Promise((r) => setTimeout(r, 900));
+            } else {
+              throw e;
+            }
+          }
+        }
+
+        const latestCommitSha = refData.object.sha;
+
+        log(`Uploading ${state.files.length} file blobs...`, 'info');
+        const treeItems = [];
+        for (const f of state.files) {
+          const blob = await ghFetch(`/repos/${owner}/${repo}/git/blobs`, {
+            method: 'POST',
+            body: JSON.stringify({
+              content: uint8ToBase64(f.bytes),
+              encoding: 'base64'
+            })
+          });
+          treeItems.push({
+            path: f.path,
+            mode: '100644',
+            type: 'blob',
+            sha: blob.sha
+          });
+        }
+
+        const tree = await ghFetch(`/repos/${owner}/${repo}/git/trees`, {
+          method: 'POST',
+          body: JSON.stringify({ tree: treeItems })
+        });
+
+        const notes = $('updateNotesInput').value.trim();
+        const commitMsg = notes
+          ? `${notes} (${state.zipFilename || 'archive'})`
+          : `Update PWA (${state.zipFilename || 'archive'}) via PWA Forge`;
+        const commit = await ghFetch(`/repos/${owner}/${repo}/git/commits`, {
+          method: 'POST',
+          body: JSON.stringify({
+            message: commitMsg,
+            tree: tree.sha,
+            parents: [latestCommitSha]
+          })
+        });
+
+        await ghFetch(`/repos/${owner}/${repo}/git/refs/heads/${branch}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ sha: commit.sha, force: true })
+        });
+        log(`Committed tree ${commit.sha.slice(0, 7)} to ${branch}.`, 'ok');
+
+        let pagesUrl = `https://${owner}.github.io/${repo}/`;
+        try {
+          const pages = await ghFetch(`/repos/${owner}/${repo}/pages`, {
+            method: 'POST',
+            body: JSON.stringify({ source: { branch, path: '/' } })
+          });
+          if (pages && pages.html_url) pagesUrl = pages.html_url;
+          log(`GitHub Pages enabled: ${pagesUrl}`, 'ok');
+        } catch (e) {
+          if (e.status === 409) {
+            log(`GitHub Pages active: ${pagesUrl}`, 'ok');
+          } else {
+            log(`Pages setup note: ${e.message}`, 'info');
+          }
+        }
+
+        await loadRepos();
+      } catch (e) {
+        log(`Deploy/update failed: ${e.message}`, 'err');
+      } finally {
+        $('deployBtn').disabled = false;
+      }
+    }
+
+    async function fetchRepoVersion(repoName, branch) {
+      try {
+        const idx = await ghFetch(`/repos/${state.owner}/${repoName}/contents/index.html?ref=${encodeURIComponent(branch)}`);
+        if (idx && idx.content) {
+          const decoded = atob(idx.content.replace(/\n/g, ''));
+          return parseVersionFromText(decoded) || '—';
+        }
+      } catch (_) {}
+      return '—';
+    }
+
+    async function rollbackRepo(repo) {
+      if (repo.dry || !state.connected) {
+        log(`[Dry-Run] Would roll back "${repo.name}" (${repo.branch}) to previous commit.`, 'info');
+        return;
+      }
+      if (!confirm(`Roll back "${repo.name}" on ${repo.branch} to its previous commit?`)) return;
+      try {
+        const refData = await ghFetch(`/repos/${state.owner}/${repo.name}/git/ref/heads/${repo.branch}`);
+        const headSha = refData.object.sha;
+        const headCommit = await ghFetch(`/repos/${state.owner}/${repo.name}/git/commits/${headSha}`);
+        const parentSha = headCommit.parents && headCommit.parents[0] && headCommit.parents[0].sha;
+        if (!parentSha) {
+          log(`No parent commit to roll back to in ${repo.name}.`, 'err');
+          return;
+        }
+        await ghFetch(`/repos/${state.owner}/${repo.name}/git/refs/heads/${repo.branch}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ sha: parentSha, force: true })
+        });
+        log(`Rolled back ${repo.name} (${headSha.slice(0, 7)} → ${parentSha.slice(0, 7)}).`, 'ok');
+        await loadRepos();
+      } catch (e) {
+        log(`Rollback failed: ${e.message}`, 'err');
+      }
+    }
+
+    async function loadRepos() {
+      if (!state.connected) {
+        renderRepos();
+        return;
+      }
+      try {
+        const list = await ghFetch('/user/repos?sort=updated&per_page=40&affiliation=owner');
+        state.repos = list.map((r) => ({
+          name: r.name,
+          description: r.description || '',
+          hasPages: r.has_pages,
+          pagesUrl: `https://${state.owner}.github.io/${r.name}/`,
+          htmlUrl: r.html_url,
+          branch: r.default_branch || 'main',
+          version: '…'
+        }));
+        renderRepos();
+        syncDeployButtonLabel();
+        await Promise.all(state.repos.slice(0, 12).map(async (r) => {
+          r.version = await fetchRepoVersion(r.name, r.branch);
+        }));
+        renderRepos();
+      } catch (e) {
+        log(`Could not load repositories: ${e.message}`, 'err');
+      }
+    }
+
+    function renderRepos() {
+      const box = $('repoList');
+      if (!state.repos.length) {
+        box.innerHTML = '<div class="empty">No repositories loaded yet.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      for (const r of state.repos) {
+        const isSelected = state.selectedRepo === r.name;
+        const item = document.createElement('div');
+        item.className = `repo-item${isSelected ? ' selected' : ''}`;
+        item.innerHTML = `
+          <div class="repo-top">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="repo-name">${r.name}</span>
+              <span class="repo-ver">${r.version || '—'}</span>
+            </div>
+            <span style="font-size:0.74rem;color:${r.hasPages || r.dry ? 'var(--green)' : 'var(--muted)'};">
+              ${r.dry ? 'dry-run' : (r.hasPages ? 'Pages live' : 'repo')}
+            </span>
+          </div>
+          ${r.description ? `<div style="font-size:0.78rem;color:var(--text);">${r.description}</div>` : ''}
+          <div class="repo-url">${r.pagesUrl}</div>
+          <div class="repo-btns">
+            <button type="button" class="sm primary" data-act="open">Open PWA</button>
+            <button type="button" class="sm" data-act="update">Update</button>
+            <button type="button" class="sm" data-act="rollback">Rollback</button>
+            <button type="button" class="sm" data-act="desc">Description</button>
+            <button type="button" class="sm" data-act="rename">Rename</button>
+            <button type="button" class="sm" data-act="zip">Download .zip</button>
+            <button type="button" class="sm danger" data-act="del">Delete</button>
+          </div>
+        `;
+        item.querySelector('[data-act="open"]').onclick = () => window.open(r.pagesUrl, '_blank', 'noopener');
+        item.querySelector('[data-act="update"]').onclick = () => selectRepoForUpdate(r.name);
+        item.querySelector('[data-act="rollback"]').onclick = () => rollbackRepo(r);
+        item.querySelector('[data-act="desc"]').onclick = () => promptDesc(r);
+        item.querySelector('[data-act="rename"]').onclick = () => promptRename(r.name);
+        item.querySelector('[data-act="zip"]').onclick = () => downloadRepoZip(r);
+        item.querySelector('[data-act="del"]').onclick = () => promptDelete(r.name);
+        box.appendChild(item);
+      }
+    }
+
+    function promptRename(name) {
+      state.renameTarget = name;
+      $('renameOldName').textContent = name;
+      $('renameNewInput').value = name;
+      setRenameStatus('');
+      openDialogEl($('renameModal'));
+    }
+
+    async function executeRename() {
+      const oldName = state.renameTarget;
+      const newName = slugify($('renameNewInput').value.trim());
+      if (!oldName || !newName) {
+        setRenameStatus('Enter a valid repository name.');
+        return;
+      }
+      if (newName === oldName) {
+        closeDialogEl($('renameModal'));
+        return;
+      }
+
+      const btn = $('confirmRenameBtn');
+      btn.disabled = true;
+      setRenameStatus('');
+
+      if (!state.connected) {
+        state.repos = state.repos.map((r) => r.name === oldName
+          ? { ...r, name: newName, pagesUrl: `https://${state.owner || 'username'}.github.io/${newName}/` }
+          : r);
+        if (state.selectedRepo === oldName || $('repoNameInput').value.trim() === oldName) {
+          $('repoNameInput').value = newName;
+        }
+        renderRepos();
+        syncDeployButtonLabel();
+        log(`[Dry-Run] Renamed "${oldName}" → "${newName}".`, 'info');
+        btn.disabled = false;
+        closeDialogEl($('renameModal'));
+        return;
+      }
+
+      try {
+        await ghFetch(`/repos/${state.owner}/${oldName}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name: newName })
+        });
+        if (state.selectedRepo === oldName || $('repoNameInput').value.trim() === oldName) {
+          $('repoNameInput').value = newName;
+        }
+        log(`Renamed repository "${oldName}" → "${newName}".`, 'ok');
+        closeDialogEl($('renameModal'));
+        await loadRepos();
+      } catch (e) {
+        setRenameStatus(e.message || 'Rename failed.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function downloadRepoZip(repo) {
+      if (repo.dry || !state.connected) {
+        log(`[Dry-Run] Would package ${repo.name} into ${repo.name}.zip.`, 'info');
+        return;
+      }
+      log(`Packaging ${repo.name} into .zip...`, 'info');
+      try {
+        const treeRes = await ghFetch(`/repos/${state.owner}/${repo.name}/git/trees/${repo.branch}?recursive=1`);
+        const blobs = (treeRes.tree || []).filter((n) => n.type === 'blob');
+        const zip = new JSZip();
+        for (const b of blobs) {
+          const blobData = await ghFetch(`/repos/${state.owner}/${repo.name}/git/blobs/${b.sha}`);
+          zip.file(b.path, blobData.content.replace(/[\r\n]+/g, ''), { base64: true });
+        }
+        const out = await zip.generateAsync({ type: 'blob' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(out);
+        a.download = `${repo.name}.zip`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        log(`Downloaded ${repo.name}.zip (${blobs.length} files).`, 'ok');
+      } catch (e) {
+        log(`Download failed: ${e.message}`, 'err');
+      }
+    }
+
+    function promptDelete(name) {
+      state.deleteTarget = name;
+      $('delTargetName').textContent = name;
+      $('delConfirmInput').value = '';
+      $('confirmDelBtn').disabled = true;
+      openDialogEl($('delModal'));
+    }
+
+    async function executeDelete() {
+      const target = state.deleteTarget;
+      closeDialogEl($('delModal'));
+      if (!target) return;
+
+      if (!state.connected) {
+        state.repos = state.repos.filter((r) => r.name !== target);
+        renderRepos();
+        log(`[Dry-Run] Removed ${target}.`, 'info');
+        return;
+      }
+
+      try {
+        await ghFetch(`/repos/${state.owner}/${target}`, { method: 'DELETE' });
+        log(`Deleted repository ${state.owner}/${target}.`, 'ok');
+        await loadRepos();
+      } catch (e) {
+        log(`Delete failed (check delete_repo / Administration permission): ${e.message}`, 'err');
+      }
+    }
+
+    const dz = $('dropzone');
+    dz.addEventListener('click', () => $('zipInput').click());
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+      if (e.dataTransfer.files[0]) handleZipFile(e.dataTransfer.files[0]);
+    });
+    $('zipInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) handleZipFile(e.target.files[0]);
+    });
+
+    $('repoNameInput').addEventListener('input', syncDeployButtonLabel);
+    $('deployBtn').addEventListener('click', deployPwa);
+    $('clearZipBtn').addEventListener('click', clearZip);
+    $('refreshReposBtn').addEventListener('click', loadRepos);
+
+    $('openConnBtn').addEventListener('click', () => {
+      setConnStatus('');
+      const saved = loadSavedCreds();
+      const restoredToken = state.token || (saved && (saved.obf ? unmaskToken(saved.obf) : saved.token)) || '';
+      $('ghUserInput').value = state.owner || (saved && saved.owner) || '';
+      $('ghTokenInput').value = restoredToken;
+      $('rememberCredsChk').checked = Boolean(saved || !state.token);
+      openDialogEl($('connModal'));
+    });
+    $('cancelConnBtn').addEventListener('click', () => {
+      setConnStatus('');
+      closeDialogEl($('connModal'));
+    });
+    $('forgetCredsBtn').addEventListener('click', () => {
+      setConnStatus('');
+      clearSavedCreds();
+      state.token = '';
+      state.owner = '';
+      state.connected = false;
+      state.repos = [];
+      $('ghUserInput').value = '';
+      $('ghTokenInput').value = '';
+      updateConnUI();
+      renderRepos();
+      log('Cleared saved credentials from local storage.');
+      closeDialogEl($('connModal'));
+    });
+    $('saveConnBtn').addEventListener('click', async () => {
+      const btn = $('saveConnBtn');
+      const rawToken = $('ghTokenInput').value.trim();
+      const rawOwner = $('ghUserInput').value.trim();
+      if (!rawToken) {
+        setConnStatus('Paste a GitHub Personal Access Token first.');
+        return;
+      }
+      setConnStatus('');
+      btn.disabled = true;
+      try {
+        await connectGitHub(rawToken, rawOwner, $('rememberCredsChk').checked);
+        closeDialogEl($('connModal'));
+      } catch (e) {
+        setConnStatus(e.message || 'Could not verify token with GitHub.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('cancelRenameBtn').addEventListener('click', () => {
+      setRenameStatus('');
+      closeDialogEl($('renameModal'));
+    });
+    $('confirmRenameBtn').addEventListener('click', executeRename);
+
+    $('delConfirmInput').addEventListener('input', (e) => {
+      $('confirmDelBtn').disabled = e.target.value.trim() !== state.deleteTarget;
+    });
+    $('cancelDelBtn').addEventListener('click', () => closeDialogEl($('delModal')));
+    $('confirmDelBtn').addEventListener('click', executeDelete);
+
+    function promptDesc(repo) {
+      state.descTarget = repo.name;
+      $('descTargetName').textContent = repo.name;
+      $('descInput').value = repo.description || '';
+      openDialogEl($('descModal'));
+    }
+
+    async function saveRepoDesc() {
+      const target = state.descTarget;
+      const desc = $('descInput').value.trim();
+      if (!target) return;
+      if (!state.connected) {
+        state.repos = state.repos.map((r) => r.name === target ? { ...r, description: desc } : r);
+        renderRepos();
+        log(`[Dry-Run] Updated description for "${target}".`, 'info');
+        closeDialogEl($('descModal'));
+        return;
+      }
+      try {
+        await ghFetch(`/repos/${state.owner}/${target}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ description: desc })
+        });
+        log(`Updated GitHub description for "${target}".`, 'ok');
+        closeDialogEl($('descModal'));
+        await loadRepos();
+      } catch (e) {
+        log(`Description update failed: ${e.message}`, 'err');
+      }
+    }
+
+    $('cancelDescBtn').addEventListener('click', () => closeDialogEl($('descModal')));
+    $('saveDescBtn').addEventListener('click', saveRepoDesc);
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredPrompt = e;
+      $('installAppBtn').style.display = 'inline-block';
+    });
+    $('installAppBtn').addEventListener('click', async () => {
+      if (!state.deferredPrompt) return;
+      state.deferredPrompt.prompt();
+      await state.deferredPrompt.userChoice;
+      state.deferredPrompt = null;
+      $('installAppBtn').style.display = 'none';
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    (async () => {
+      const saved = loadSavedCreds();
+      if (!saved) return;
+      const savedToken = saved.obf ? unmaskToken(saved.obf) : saved.token;
+      if (savedToken) {
+        log('Restoring saved GitHub credentials...', 'info');
+        try {
+          await connectGitHub(savedToken, saved.owner, true);
+        } catch {}
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "PWA Forge — GitHub Deployer",
+  "short_name": "PWA Forge",
+  "description": "Unpack PWA-ready .zip archives, deploy or update GitHub Pages PWAs in a single commit, and manage hosted PWAs.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

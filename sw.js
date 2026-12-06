@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pwa-forge-v6';
+const CACHE_NAME = 'pwa-forge-v7';
 const APP_SHELL = [
   './',
   './index.html',

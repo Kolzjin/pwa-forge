@@ -1,5 +1,6 @@
 {
-  "name": "PWA Forge — GitHub Deployer",
+  "version": "7.0.0",
+  "name": "PWA Forge \u2014 GitHub Deployer",
   "short_name": "PWA Forge",
   "description": "Unpack PWA-ready .zip archives, deploy or update GitHub Pages PWAs in a single commit, and manage hosted PWAs.",
   "start_url": "./index.html",
